@@ -25,7 +25,7 @@ from .arpeggio_engine import (
     PatternDirection, PATTERN_DIRECTION_NAMES,
 )
 from .midi_out import MidiOutput
-from .midi_in import MidiInput, ChordCapture, CapturedChord
+from .midi_in import MidiInput, CapturedChord
 from .player import ProgressionPlayer, PlayerState
 from .capture_session import ChordCaptureSession, CaptureConfig
 
@@ -50,7 +50,7 @@ __all__ = [
     "ArpeggioEngine", "ArpeggioConfig", "ArpeggioEvent",
     "PatternDirection", "PATTERN_DIRECTION_NAMES",
     # io
-    "MidiOutput", "MidiInput", "ChordCapture", "CapturedChord",
+    "MidiOutput", "MidiInput", "CapturedChord",
     # playback
     "ProgressionPlayer", "PlayerState",
     # live capture

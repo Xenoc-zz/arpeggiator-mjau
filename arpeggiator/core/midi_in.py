@@ -8,11 +8,10 @@ The MPK261 sends standard MIDI over USB — mido + rtmidi handles it natively.
 from __future__ import annotations
 import threading
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Callable, Optional
 
 from .chords import Chord, CHORD_INTERVALS
-from .progressions import Progression, ProgressionStep
 from .music_theory import midi_to_note_name
 
 
@@ -86,9 +85,13 @@ class CapturedChord:
 class MidiInput:
     """Reads MIDI input from a connected controller.
 
+    This class only tracks which notes are held and forwards raw note
+    events. For chord recognition, use ChordCaptureSession
+    (arpeggiator.core.capture_session).
+
     Usage:
         inp = MidiInput()
-        inp.on_chord_captured = lambda chord: print(chord.to_chord())
+        inp.on_note_on = lambda note, vel: print("on", note)
         inp.start()
     """
 
@@ -102,7 +105,6 @@ class MidiInput:
         self._chord_start = 0.0
 
         # Callbacks
-        self.on_chord_captured: Optional[Callable[[CapturedChord], None]] = None
         self.on_note_on: Optional[Callable[[int, int], None]] = None
         self.on_note_off: Optional[Callable[[int], None]] = None
 
@@ -189,22 +191,10 @@ class MidiInput:
                 self.on_note_on(msg.note, msg.velocity)
 
         elif is_note_off:
-            finished: Optional[CapturedChord] = None
             with self._lock:
-                if msg.note in self._held:
-                    del self._held[msg.note]
-                    # Chord complete when the LAST held note is released
-                    if not self._held:
-                        notes = tuple(sorted(
-                            h.midi for h in self._held.values()
-                        ))
-                        finished = None  # placeholder
-
+                self._held.pop(msg.note, None)
             if self.on_note_off:
                 self.on_note_off(msg.note)
-
-            # NOTE: chord capture handled by ChordCapture which keeps its
-            # own snapshot. MidiInput itself only tracks held notes.
 
     @staticmethod
     def list_ports() -> list[str]:
@@ -225,96 +215,3 @@ class MidiInput:
             return CapturedChord(midi_notes=notes, velocity=vel,
                                  duration=duration_beats,
                                  timestamp=self._chord_start)
-
-
-class ChordCapture:
-    """Accumulate chords played on the controller into a Progression.
-
-    Press chord → hold → release → recorded. Repeat. Then:
-        capture.to_progression()  →  Progression you can arpeggiate.
-    """
-
-    # Ignore tiny gaps between notes of the same chord (seconds)
-    CHORD_GAP = 0.08
-
-    def __init__(self, midi_input: Optional[MidiInput] = None,
-                 on_capture: Optional[Callable[[CapturedChord], None]] = None):
-        self.input = midi_input or MidiInput()
-        self.captured: list[CapturedChord] = []
-        self.on_capture = on_capture
-
-        self._pending: dict[int, HeldNote] = {}
-        self._last_chord_notes: tuple[int, ...] = ()
-        self._chord_start = 0.0
-        self._max_velocity = 0
-        self._last_release = 0.0
-
-        self.input.on_note_on = self._on_note_on
-        self.input.on_note_off = self._on_note_off
-
-    def _on_note_on(self, note: int, velocity: int):
-        now = time.time()
-        # New chord if we've been silent for a moment
-        if not self._pending and (now - self._last_release) > self.CHORD_GAP:
-            self._chord_start = now
-            self._max_velocity = velocity
-            self._last_chord_notes = ()
-        self._pending[note] = HeldNote(note, velocity, now)
-        self._max_velocity = max(self._max_velocity, velocity)
-        # Snapshot the chord-so-far: this is what we commit on release
-        self._last_chord_notes = tuple(sorted(self._pending.keys()))
-
-    def _on_note_off(self, note: int):
-        self._pending.pop(note, None)
-        self._last_release = time.time()
-        if not self._pending:
-            self._commit()
-
-    def _commit(self):
-        """Commit the notes that were just released as a chord.
-
-        We must read them from a snapshot taken on note_on, since
-        _pending is already empty by the time the last key is released.
-        """
-        notes = self._last_chord_notes
-        if not notes:
-            return
-        chord = CapturedChord(
-            midi_notes=notes,
-            velocity=self._max_velocity or 100,
-            timestamp=self._chord_start,
-        )
-        self.captured.append(chord)
-        self._last_chord_notes = ()
-        if self.on_capture:
-            self.on_capture(chord)
-
-    def snapshot_pending(self) -> None:
-        """Manually capture whatever is held right now."""
-        if self._pending:
-            notes = tuple(sorted(self._pending.keys()))
-            self.captured.append(CapturedChord(
-                midi_notes=notes,
-                velocity=self._max_velocity or 100,
-                timestamp=self._chord_start,
-            ))
-            self._pending.clear()
-            self._last_chord_notes = ()
-
-    def start(self) -> bool:
-        return self.input.start()
-
-    def stop(self):
-        self.input.stop()
-
-    def clear(self):
-        self.captured.clear()
-        self._pending.clear()
-
-    def to_progression(self, beats_per_chord: float = 4.0) -> Progression:
-        """Convert captured chords into a Progression."""
-        steps = [
-            ProgressionStep(c.to_chord(), beats_per_chord)
-            for c in self.captured
-        ]
-        return Progression(steps, name="Captured")

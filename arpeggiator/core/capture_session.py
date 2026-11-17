@@ -2,8 +2,8 @@
 ChordCaptureSession: capture chords live from a MIDI keyboard and feed them
 to the ProgressionPlayer.
 
-Unlike the low-level ChordCapture in midi_in.py (which just records chords),
-this session is wired for performance:
+This session is wired for performance (unlike the raw MidiInput, which
+only tracks held notes):
 
     - Debounces "chord finished" so rolled chords count as one chord
     - Emits each completed chord to a callback (or to the player)
@@ -19,7 +19,7 @@ from typing import Callable, Optional
 
 from .chords import Chord
 from .progressions import Progression, ProgressionStep
-from .midi_in import CapturedChord, MidiInput, _note_from_midi, _octave_from_midi
+from .midi_in import CapturedChord, MidiInput
 
 
 @dataclass
