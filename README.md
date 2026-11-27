@@ -1,5 +1,5 @@
 # 🎹 Arpeggiator Mjau 🐶
-![mrrrr](arp_mjau.jpg  =300x400)
+<img src="arp_mjau.jpg" alt="AI generated" width="400"/>
 A Python MIDI arpeggiator with scales, modes, and patterns.
 Works as a **standalone app**, **CLI tool**, or **importable module**.
 
