@@ -1,6 +1,6 @@
 # 🎹 Arpeggiator Mjau 🐶
 <img src="arp_mjau.jpg" alt="AI generated" width="400"/> </br>
-<sup>(Not a real product)</sup> </br>
+<sup>(Image is AI generated, not depicting a real product)</sup> </br>
 A Python MIDI arpeggiator with scales, modes, and patterns.
 Works as a **standalone app**, **CLI tool**, or **importable module**.
 
